@@ -23,6 +23,7 @@ export default function CanvasGallery({
   canvases = [],
   emptyMessage = 'No canvases yet.',
   onOpenCanvas,
+  onPreviewCanvas,
   onDeleteCanvas,
   showOwner = false,
   compact = false,
@@ -82,12 +83,16 @@ export default function CanvasGallery({
                   boxShadow: '0 12px 30px rgba(15,23,42,0.08)',
                 }}
               >
-                <div style={{
-                  aspectRatio: '4 / 3',
-                  background: 'linear-gradient(135deg, rgba(13,101,217,0.08), rgba(15,23,42,0.02))',
-                  borderBottom: '1px solid rgba(148,163,184,0.12)',
-                  padding: 10,
-                }}>
+                <div
+                  onClick={onPreviewCanvas ? () => onPreviewCanvas(canvas) : undefined}
+                  style={{
+                    aspectRatio: '4 / 3',
+                    background: 'linear-gradient(135deg, rgba(13,101,217,0.08), rgba(15,23,42,0.02))',
+                    borderBottom: '1px solid rgba(148,163,184,0.12)',
+                    padding: 10,
+                    cursor: onPreviewCanvas ? 'zoom-in' : 'default',
+                  }}
+                >
                   {previewUrl ? (
                     <img
                       src={previewUrl}
@@ -183,8 +188,36 @@ export default function CanvasGallery({
                     </div>
                   )}
 
-                  {onOpenCanvas && (
+                  {(onOpenCanvas || onPreviewCanvas) && (
                     <div style={{ display: 'flex', gap: 8 }}>
+                      {onPreviewCanvas && (
+                        <button
+                          onClick={() => onPreviewCanvas(canvas)}
+                          title={`Preview ${canvas.name}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            gap: 6,
+                            border: '1px solid rgba(148,163,184,0.28)',
+                            background: 'rgba(148,163,184,0.10)',
+                            color: 'var(--text-secondary)',
+                            borderRadius: 12,
+                            padding: '8px 12px',
+                            fontSize: 12,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            fontFamily: 'Syne, sans-serif',
+                            whiteSpace: 'nowrap',
+                            flex: onOpenCanvas ? '0 0 auto' : 1,
+                          }}
+                        >
+                          <DuotoneIcon svg={ICONS.eye} size={13} />
+                          Preview
+                        </button>
+                      )}
+
+                      {onOpenCanvas && (
                       <button
                         onClick={() => onOpenCanvas(canvas)}
                         style={{
@@ -207,6 +240,7 @@ export default function CanvasGallery({
                         <DuotoneIcon svg={ICONS.pencil} size={13} />
                         Edit
                       </button>
+                      )}
 
                       {onDeleteCanvas && (
                         <button

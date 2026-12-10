@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import DuotoneIcon from './DuotoneIcon.jsx';
 import { ICONS } from '../editor/duotoneIcons.js';
 import CanvasGallery from './CanvasGallery.jsx';
@@ -8,6 +9,7 @@ import { canvases } from '../lib/api.js';
 export default function UploadScreen({
   onUpload,
   onNewCanvas,
+  isGuest = false,
   savedCanvases = [],
   savedCanvasesLoading = false,
   onOpenCanvas,
@@ -17,10 +19,14 @@ export default function UploadScreen({
   const inputRef = useRef();
   const [dragging, setDragging] = useState(false);
   const [error, setError] = useState(null);
-  const [activeTab, setActiveTab] = useState('mine');
+  // Guests have no account work of their own — start them on the public feed.
+  const [activeTab, setActiveTab] = useState(
+    isGuest && savedCanvases.length === 0 ? 'public' : 'mine',
+  );
   const [publicCanvases, setPublicCanvases] = useState([]);
   const [publicCanvasesLoading, setPublicCanvasesLoading] = useState(true);
   const [pendingDeleteCanvas, setPendingDeleteCanvas] = useState(null);
+  const [previewCanvas, setPreviewCanvas] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [refreshAnimating, setRefreshAnimating] = useState(false);
   const refreshAnimationTimerRef = useRef(null);
@@ -55,6 +61,13 @@ export default function UploadScreen({
       clearTimeout(refreshAnimationTimerRef.current);
     }
   }, []);
+
+  useEffect(() => {
+    if (!previewCanvas) return;
+    const onKey = (e) => { if (e.key === 'Escape') setPreviewCanvas(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [previewCanvas]);
 
   const isMineTab = activeTab === 'mine';
   const galleryCanvases = isMineTab ? savedCanvases : publicCanvases;
@@ -128,21 +141,29 @@ export default function UploadScreen({
   }
 
   function loadDemo() {
-    const demo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600">
-  <rect id="bg_rect" x="0" y="0" width="800" height="600" fill="#1a1a2e"/>
-  <rect id="accent_bar" x="0" y="0" width="800" height="8" fill="#0D65D9"/>
-  <rect id="hero_image" x="60" y="80" width="680" height="300" fill="#2a2a4a" rx="8"/>
-  <text id="placeholder_hint" x="400" y="245" fill="#555" font-size="18" text-anchor="middle" font-family="sans-serif">Hero Image</text>
-  <rect id="cta_button" x="60" y="460" width="220" height="56" fill="#0D65D9" rx="8"/>
-  <text id="cta_text" x="170" y="494" fill="#ffffff" font-size="18" font-weight="bold" text-anchor="middle" font-family="sans-serif">Shop Now</text>
-  <text id="headline_text" x="60" y="430" fill="#ffffff" font-size="36" font-weight="bold" font-family="sans-serif">Summer Sale</text>
-  <text id="subheadline_text" x="60" y="458" fill="#aaaacc" font-size="16" font-family="sans-serif">Up to 50% off everything</text>
-  <image id="logo_image" x="650" y="520" width="100" height="40" href=""/>
-  <circle id="social_icon_ig" cx="350" cy="540" r="16" fill="#333"/>
-  <circle id="social_icon_fb" cx="390" cy="540" r="16" fill="#333"/>
-  <circle id="social_icon_tw" cx="430" cy="540" r="16" fill="#333"/>
+    const demo = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1350" width="1080" height="1350">
+  <rect id="bg" x="0" y="0" width="1080" height="1350" fill="#0B1220"/>
+  <circle id="glow_1" cx="1010" cy="140" r="280" fill="#4F7CFF" opacity="0.16"/>
+  <circle id="glow_2" cx="40" cy="1360" r="190" fill="#22D3EE" opacity="0.10"/>
+  <rect id="accent_bar" x="0" y="0" width="1080" height="10" fill="#4F7CFF"/>
+  <text id="eyebrow_text" x="80" y="150" fill="#22D3EE" font-size="24" font-weight="bold" font-family="sans-serif">NEW ARRIVAL</text>
+  <text id="headline_text" x="80" y="250" fill="#F8FAFC" font-size="88" font-weight="bold" font-family="sans-serif"><tspan x="80" dy="0">Summer</tspan><tspan x="80" dy="96">Collection</tspan></text>
+  <text id="subheadline_text" x="80" y="470" fill="#94A3B8" font-size="28" font-family="sans-serif">Fresh styles, made for warm days.</text>
+  <rect id="hero_image" x="80" y="510" width="920" height="560" rx="28" fill="#141E33"/>
+  <text id="hero_hint" x="540" y="800" fill="#37425C" font-size="26" font-weight="bold" text-anchor="middle" font-family="sans-serif">Drop your product photo here</text>
+  <polygon id="discount_badge" data-type="star" data-x="812" data-y="440" data-width="190" data-height="190" data-arms="14" data-inner-ratio="0.74" points="812,440 1002,440 907,630" fill="#FACC15"/>
+  <text id="discount_text" x="907" y="548" fill="#0B1220" font-size="40" font-weight="bold" text-anchor="middle" font-family="sans-serif">-40%</text>
+  <text id="price_now_text" x="80" y="1150" fill="#F8FAFC" font-size="64" font-weight="bold" font-family="sans-serif">$49</text>
+  <text id="price_was_text" x="250" y="1150" fill="#94A3B8" font-size="28" font-family="sans-serif">was $79</text>
+  <rect id="cta_button" x="560" y="1095" width="440" height="76" rx="16" fill="#4F7CFF"/>
+  <text id="cta_text" x="780" y="1143" fill="#FFFFFF" font-size="26" font-weight="bold" text-anchor="middle" font-family="sans-serif">Shop the drop</text>
+  <text id="brand_text" x="80" y="1300" fill="#F8FAFC" font-size="24" font-weight="bold" font-family="sans-serif">SALESIVE</text>
+  <text id="website_text" x="1000" y="1300" fill="#94A3B8" font-size="22" text-anchor="end" font-family="sans-serif">salesive.com</text>
+  <circle id="social_dot_1" cx="300" cy="1292" r="14" fill="#1E293B"/>
+  <circle id="social_dot_2" cx="340" cy="1292" r="14" fill="#1E293B"/>
+  <circle id="social_dot_3" cx="380" cy="1292" r="14" fill="#1E293B"/>
 </svg>`;
-    onUpload(demo, 'demo-flyer.svg');
+    onUpload(demo, 'demo-promo.svg');
   }
 
   return (
@@ -375,6 +396,7 @@ export default function UploadScreen({
                 ? 'Your drafts and saved canvases will appear here once you start working.'
                 : 'No public canvases available yet.'}
               onOpenCanvas={onOpenCanvas}
+              onPreviewCanvas={(canvas) => setPreviewCanvas(canvas)}
               onDeleteCanvas={isMineTab ? (canvas) => setPendingDeleteCanvas(canvas) : null}
               showOwner={!isMineTab}
               compact
@@ -423,6 +445,111 @@ export default function UploadScreen({
           onConfirm={handleConfirmDelete}
         />
       )}
+
+      {previewCanvas && createPortal((
+        <div
+          onClick={() => setPreviewCanvas(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 1000,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 16,
+            padding: 32,
+            background: 'rgba(3,7,18,0.72)',
+            backdropFilter: 'blur(4px)',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: 'min(880px, 92vw)',
+              maxHeight: '82vh',
+              width: '100%',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 12,
+              borderRadius: 20,
+              overflow: 'hidden',
+              border: '1px solid rgba(148,163,184,0.2)',
+              background: 'var(--bg-elevated, #0f172a)',
+              boxShadow: '0 24px 60px rgba(2,6,23,0.5)',
+            }}
+          >
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              padding: '14px 16px',
+              borderBottom: '1px solid rgba(148,163,184,0.14)',
+            }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {previewCanvas.name}
+                </div>
+                {previewCanvas.user?.name && (
+                  <div style={{ marginTop: 2, fontSize: 11, color: 'var(--text-muted)' }}>
+                    by {previewCanvas.user.name}
+                  </div>
+                )}
+              </div>
+              <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+                {onOpenCanvas && (
+                  <button
+                    onClick={() => { const c = previewCanvas; setPreviewCanvas(null); onOpenCanvas(c); }}
+                    style={{
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      border: '1px solid rgba(13,101,217,0.28)',
+                      background: 'var(--accent-dim)', color: 'var(--accent)',
+                      borderRadius: 10, padding: '7px 12px',
+                      fontSize: 12, fontWeight: 700, cursor: 'pointer',
+                      fontFamily: 'Syne, sans-serif',
+                    }}
+                  >
+                    <DuotoneIcon svg={ICONS.pencil} size={13} />
+                    Open in editor
+                  </button>
+                )}
+                <button
+                  onClick={() => setPreviewCanvas(null)}
+                  title="Close preview"
+                  style={{
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    border: '1px solid rgba(148,163,184,0.24)',
+                    background: 'rgba(148,163,184,0.1)', color: 'var(--text-secondary)',
+                    borderRadius: 10, padding: '7px 10px', cursor: 'pointer',
+                  }}
+                >
+                  <DuotoneIcon svg={ICONS.close} size={13} />
+                </button>
+              </div>
+            </div>
+            <div style={{
+              flex: 1,
+              minHeight: 0,
+              padding: 20,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'repeating-conic-gradient(rgba(148,163,184,0.08) 0% 25%, transparent 0% 50%) 50% / 20px 20px',
+            }}>
+              {(previewCanvas.previewSvg || previewCanvas.svg) ? (
+                <img
+                  src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(previewCanvas.previewSvg || previewCanvas.svg)}`}
+                  alt={previewCanvas.name}
+                  style={{ maxWidth: '100%', maxHeight: '60vh', objectFit: 'contain', borderRadius: 8, background: '#fff' }}
+                />
+              ) : (
+                <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No preview available.</div>
+              )}
+            </div>
+          </div>
+        </div>
+      ), document.body)}
       </div>
     </div>
   );

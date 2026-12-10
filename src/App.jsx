@@ -402,6 +402,7 @@ export default function App() {
               <UploadScreen
                 onUpload={handleUpload}
                 onNewCanvas={() => setShowPicker(true)}
+                isGuest={!user}
                 savedCanvases={savedCanvases}
                 savedCanvasesLoading={savedCanvasesLoading}
                 onOpenCanvas={handleOpenSavedCanvas}
